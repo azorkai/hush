@@ -12,20 +12,20 @@ and all of the encryption comes from Signal's own [libsignal](https://github.com
 > and incoming images are implemented. It has not yet been tested end to end against
 > a real phone. Do not rely on it for anything important yet.
 
-![Conversation](docs/screens/conversation-dark.png)
+![Conversation](docs/screens/conversation-light.png)
 
 ## Why
 
 |                                   | Signal Desktop 8.36.0 (Electron) | hush 0.1.0 |
 |-----------------------------------|----------------------------------|------------|
-| Download, Windows x64             | 137 MiB installer <sup>1</sup>   | 37.6 MiB single `.exe` <sup>2</sup> |
-| Installed size, Windows x64       | to be measured                   | 37.6 MiB (one file, nothing else) |
+| Download, Windows x64             | 137 MiB installer <sup>1</sup>   | 38.7 MiB single `.exe` <sup>2</sup> |
+| Installed size, Windows x64       | to be measured                   | 38.7 MiB (one file, nothing else) |
 | RAM, idle with a few chats open   | to be measured                   | to be measured |
 | Runtime                           | Chromium + Node.js               | none (native code, wgpu) |
 
 <sup>1</sup> `signal-desktop-win-x64-8.36.0.exe`, 143,904,144 bytes, as listed in
 `https://updates.signal.org/desktop/latest.yml` on 2026-12-01.
-<sup>2</sup> `target/release/hush.exe`, 39,436,800 bytes: `cargo build --release` on Windows 11, x86_64-pc-windows-msvc, Rust 1.95, thin LTO. No size tuning yet.
+<sup>2</sup> `target/release/hush.exe`, 40,553,472 bytes: `cargo build --release` on Windows 11, x86_64-pc-windows-msvc, Rust 1.95, thin LTO. No size tuning yet; about 1.1 MiB of it is the embedded Inter font and three background photos.
 
 Numbers marked "to be measured" will be filled in with a reproducible method
 (same account, same chats, working set after 5 minutes idle). Nothing in this table
@@ -44,22 +44,34 @@ Implemented; only linking up to the QR code has been exercised against the real 
 - [x] Delivery and read receipts (shown on your messages, sent for theirs, synced to your phone)
 - [x] Incoming images (JPEG, PNG, GIF first frame, WebP), decoded off the UI thread with size limits
 - [x] Desktop notifications
-- [x] Light and dark theme (follows the system)
+- [x] Light and dark theme (follows the system, or pick one), frosted glass over a choice of
+      CC0 nature photos, a soft gradient or a plain background; Inter as the UI font
 - [ ] Tray icon and "close to tray" (the hook is in place: `src/platform.rs`)
 - [ ] Sending attachments, reactions, replies, edits, stickers, stories
 - [ ] Voice and video calls (out of scope)
 
 ## Screens
 
-| Link a device | Chats |
+| Link a device (real code) | Chats |
 |---|---|
-| ![Link](docs/screens/link-live.png) | ![Chats](docs/screens/chats-dark.png) |
-| **Group with a photo** | **Light theme** |
-| ![Group](docs/screens/group-dark.png) | ![Light](docs/screens/conversation-light.png) |
+| ![Link](docs/screens/link-live.png) | ![Chats](docs/screens/chats-light.png) |
+| **Conversation, dark** | **Group with a photo** |
+| ![Conversation, dark](docs/screens/conversation-dark.png) | ![Group](docs/screens/group-dark.png) |
+| **Appearance: theme and background** | **Soft gradient background** |
+| ![Appearance](docs/screens/settings-light.png) | ![Gradient](docs/screens/gradient-light.png) |
+
+More in [docs/screens](docs/screens): every scene in light and dark, and the expired-code
+state with its "new code" button.
 
 `link-live.png` shows a real code from Signal's provisioning service (it expired the
 moment the program exited). The other screens use built-in demo data
 (`hush --demo`). All of them are rendered offscreen by `hush --snapshot`.
+
+The panes are frosted glass over a real photo. egui has no backdrop blur, so hush blurs a
+small copy of the photo once, when the background or theme changes, and each pane samples
+that copy at the screen position it covers. Colors, type, spacing and the glass recipe are
+written down in [docs/DESIGN.md](docs/DESIGN.md); photo and font credits are in
+[assets/CREDITS.md](assets/CREDITS.md).
 
 ## Security
 
@@ -96,8 +108,13 @@ moment the program exited). The other screens use built-in demo data
 `hush --reset` deletes the local database and its key. Remove the device under
 Linked devices on your phone as well.
 
-Other flags: `--demo` (made-up chats, no network), `--snapshot out.png --scene
-link|chats|conversation|group [--light]`, `--snapshot out.png --scene link --live`.
+Other flags: `--demo` (made-up chats, no network), `--system-titlebar` (use the system
+window frame instead of hush's own title bar), `--snapshot out.png --scene
+link|link-expired|chats|conversation|group|settings [--light] [--background mist|coast|lake|gradient|plain]`,
+`--snapshot out.png --scene link --live`.
+
+Appearance (theme and background) is set from the sliders button in the title bar and
+saved in `appearance.txt` next to the database.
 
 ## Building
 
@@ -198,12 +215,14 @@ scope for now.
 
 **Why Rust and egui instead of Electron?**
 A native app starts faster, uses less memory and ships as one file. hush's Windows build
-is a 37.6 MiB single executable; the official installer is 137 MiB.
+is a 38.7 MiB single executable; the official installer is 137 MiB.
 
 ## License and legal
 
 hush is licensed under the **GNU Affero General Public License v3.0 only** (see
 [LICENSE](LICENSE)), because it links presage and libsignal, which are AGPL-3.0.
+The embedded Inter font is under the SIL Open Font License 1.1 and the background photos
+are CC0; see [assets/CREDITS.md](assets/CREDITS.md).
 
 Signal is a trademark of Signal Technology Foundation / Signal Messenger LLC. hush is
 not affiliated with, endorsed by or connected to Signal in any way. It talks to the
