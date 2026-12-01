@@ -279,6 +279,9 @@ impl Session {
                         return;
                     }
                 }
+                if let Some(read) = convert::read_elsewhere(&content) {
+                    self.sink.send(Event::ReadElsewhere(read));
+                }
                 if let Some(converted) = convert::message(&content, &self.own_aci) {
                     self.pointers.extend(converted.pointers);
                     let mut message = converted.message;

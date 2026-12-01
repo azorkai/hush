@@ -139,6 +139,18 @@ pub fn receipt(content: &Content) -> Option<(Vec<u64>, Delivery)> {
     Some((timestamp.clone(), delivery))
 }
 
+/// Messages our other devices report as read (a sync message from the phone).
+pub fn read_elsewhere(content: &Content) -> Option<Vec<(String, u64)>> {
+    let ContentBody::SynchronizeMessage(SyncMessage { read, .. }) = &content.body else {
+        return None;
+    };
+    let items: Vec<(String, u64)> = read
+        .iter()
+        .filter_map(|r| Some((r.sender_aci.clone()?, r.timestamp?)))
+        .collect();
+    (!items.is_empty()).then_some(items)
+}
+
 /// Applies receipts found in a thread's history to our outgoing messages.
 pub fn apply_receipts(messages: &mut [ChatMessage], receipts: &[(Vec<u64>, Delivery)]) {
     for (timestamps, delivery) in receipts {
@@ -279,6 +291,21 @@ mod tests {
         }];
         apply_receipts(&mut msgs, &[r, (vec![10], Delivery::Delivered)]);
         assert_eq!(msgs[0].delivery, Delivery::Read);
+    }
+
+    #[test]
+    fn read_sync_from_phone() {
+        let sync = SyncMessage {
+            read: vec![sync_message::Read {
+                sender_aci: Some(ALICE.into()),
+                timestamp: Some(1000),
+                sender_aci_binary: None,
+            }],
+            ..Default::default()
+        };
+        let c = content(ME, ME, sync.into(), 5000);
+        assert_eq!(read_elsewhere(&c), Some(vec![(ALICE.to_string(), 1000)]));
+        assert!(message(&c, ME).is_none());
     }
 
     #[test]

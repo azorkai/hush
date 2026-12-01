@@ -130,10 +130,18 @@ fn incoming_message_bumps_chat_and_unread() {
 }
 
 #[test]
-fn opening_a_chat_reports_incoming_messages_as_read_once() {
+fn only_messages_that_arrived_unread_get_read_receipts() {
     let _guard = render_lock();
     let (app, mut rx) = observed_app();
     let mut h = harness(app, true);
+    // A new message arrives while another chat is open.
+    let mut m = demo::history(&demo::ada())[0].clone();
+    m.timestamp = demo::BASE + 7 * 3_600_000;
+    m.body = "Still on for 3?".into();
+    h.state_mut().apply(Event::Message(m.clone()));
+    h.run_steps(2);
+    assert!(drain(&mut rx).iter().all(|c| !matches!(c, Command::MarkRead { .. })), "not read yet");
+
     h.state_mut().open_chat(demo::ada());
     h.state_mut()
         .apply(Event::History { chat: demo::ada(), messages: demo::history(&demo::ada()) });
@@ -145,8 +153,18 @@ fn opening_a_chat_reports_incoming_messages_as_read_once() {
             _ => None,
         })
         .collect();
-    assert_eq!(reads.len(), 1, "read state is sent once, not every frame");
-    assert_eq!(reads[0].len(), 3, "the three incoming messages from Ada");
+    assert_eq!(reads, vec![vec![(m.sender.clone(), m.timestamp)]], "once, and only the new message");
+}
+
+#[test]
+fn reading_on_the_phone_clears_unread() {
+    let (mut app, _rx) = observed_app();
+    let mut m = demo::history(&demo::ada())[0].clone();
+    m.timestamp = demo::BASE + 7 * 3_600_000;
+    app.apply(Event::Message(m.clone()));
+    assert_eq!(app.chats[0].unread, 1);
+    app.apply(Event::ReadElsewhere(vec![(m.sender.clone(), m.timestamp)]));
+    assert_eq!(app.chats[0].unread, 0);
 }
 
 #[test]

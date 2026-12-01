@@ -165,6 +165,8 @@ pub enum Event {
         timestamp: u64,
         ok: bool,
     },
+    /// Messages read on another of our devices (e.g. the phone): (sender, sent timestamp).
+    ReadElsewhere(Vec<(String, u64)>),
     Attachment {
         key: String,
         image: Result<DecodedImage, String>,

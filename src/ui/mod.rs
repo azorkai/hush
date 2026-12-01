@@ -7,7 +7,7 @@ mod link;
 pub mod theme;
 pub mod time;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::backend::BackendHandle;
 use crate::model::{ChatId, ChatMessage, ChatSummary, Command, Connection, DecodedImage, Delivery, Event};
@@ -41,8 +41,9 @@ pub struct HushApp {
     drafts: HashMap<ChatId, String>,
     search: String,
     images: HashMap<String, ImageSlot>,
-    /// Incoming messages we already reported as read.
-    read_reported: HashSet<(String, u64)>,
+    /// Incoming messages that arrived unread, per chat: (sender, sent timestamp).
+    /// Only these get read receipts, never old history.
+    unread: HashMap<ChatId, Vec<(String, u64)>>,
     notifier: Box<dyn Notifier>,
     pub notification_content: NotificationContent,
     pub clock: Clock,
@@ -67,7 +68,7 @@ impl HushApp {
             drafts: HashMap::new(),
             search: String::new(),
             images: HashMap::new(),
-            read_reported: HashSet::new(),
+            unread: HashMap::new(),
             notifier: Box::new(Silent),
             notification_content: NotificationContent::NameAndMessage,
             clock: Clock::local(),
@@ -212,6 +213,16 @@ impl HushApp {
                 };
                 self.images.insert(key, slot);
             }
+            Event::ReadElsewhere(read) => {
+                for (chat, pending) in self.unread.iter_mut() {
+                    let before = pending.len();
+                    pending.retain(|k| !read.contains(k));
+                    let cleared = (before - pending.len()) as u32;
+                    if let Some(s) = self.chats.iter_mut().find(|c| c.id == *chat) {
+                        s.unread = s.unread.saturating_sub(cleared);
+                    }
+                }
+            }
             Event::Fatal(reason) => self.screen = Screen::Fatal(reason),
             Event::Error(e) => self.status_line = Some(e),
         }
@@ -261,6 +272,12 @@ impl HushApp {
         if self.selected.as_ref() == Some(&message.chat) {
             self.scroll_to_bottom = true;
         }
+        if !message.outgoing && !message.sender.is_empty() {
+            self.unread
+                .entry(message.chat.clone())
+                .or_default()
+                .push((message.sender.clone(), message.timestamp));
+        }
         self.insert_message(message);
     }
 
@@ -281,23 +298,16 @@ impl HushApp {
             .sort_by(|a, b| b.last_activity.cmp(&a.last_activity).then_with(|| a.title.cmp(&b.title)));
     }
 
-    /// Reports incoming messages of the open chat as read, once each.
+    /// Reports the open chat's unread messages as read, once each.
     fn report_read(&mut self) {
         if !self.focused || self.connection == Connection::Offline {
             return;
         }
         let Some(chat) = self.selected.clone() else { return };
-        let unread: Vec<(String, u64)> = self
-            .messages(&chat)
-            .iter()
-            .filter(|m| !m.outgoing && !m.sender.is_empty())
-            .map(|m| (m.sender.clone(), m.timestamp))
-            .filter(|k| !self.read_reported.contains(k))
-            .collect();
-        if unread.is_empty() {
-            return;
+        let Some(unread) = self.unread.remove(&chat).filter(|u| !u.is_empty()) else { return };
+        if let Some(s) = self.chats.iter_mut().find(|c| c.id == chat) {
+            s.unread = 0;
         }
-        self.read_reported.extend(unread.iter().cloned());
         self.backend.send(Command::MarkRead { chat, messages: unread });
     }
 

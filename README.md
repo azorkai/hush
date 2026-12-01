@@ -16,14 +16,14 @@ hush runs as a **linked device** next to your phone, the same way Signal Desktop
 
 |                                   | Signal Desktop 8.36.0 (Electron) | hush 0.1.0 |
 |-----------------------------------|----------------------------------|------------|
-| Download, Windows x64             | 137 MiB installer <sup>1</sup>   | HUSH_EXE_SIZE single `.exe` <sup>2</sup> |
-| Installed size, Windows x64       | to be measured                   | HUSH_EXE_SIZE (one file, nothing else) |
+| Download, Windows x64             | 137 MiB installer <sup>1</sup>   | 37.6 MiB single `.exe` <sup>2</sup> |
+| Installed size, Windows x64       | to be measured                   | 37.6 MiB (one file, nothing else) |
 | RAM, idle with a few chats open   | to be measured                   | to be measured |
 | Runtime                           | Chromium + Node.js               | none (native code, wgpu) |
 
 <sup>1</sup> `signal-desktop-win-x64-8.36.0.exe`, 143,904,144 bytes, as listed in
 `https://updates.signal.org/desktop/latest.yml` on 2026-12-01.
-<sup>2</sup> `cargo build --release` on Windows 11, x86_64-pc-windows-msvc, Rust 1.95.
+<sup>2</sup> `target/release/hush.exe`, 39,436,800 bytes: `cargo build --release` on Windows 11, x86_64-pc-windows-msvc, Rust 1.95, thin LTO. No size tuning yet.
 
 Numbers marked "to be measured" will be filled in with a reproducible method
 (same account, same chats, working set after 5 minutes idle). Nothing in this table
