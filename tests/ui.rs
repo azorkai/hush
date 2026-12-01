@@ -27,7 +27,7 @@ fn check(scene: &str, dark: bool) {
     let app = demo_app(scene).expect("known scene");
     let mut h = harness(app, dark);
     h.run_steps(6);
-    let name = format!("{scene}_{}", if dark { "dark" } else { "light" });
+    let name = format!("{}_{}", scene.replace('-', "_"), if dark { "dark" } else { "light" });
     h.snapshot_options(&name, &snapshot_options());
 }
 
@@ -35,6 +35,18 @@ fn check(scene: &str, dark: bool) {
 #[cfg_attr(not(windows), ignore = "reference images are rendered on Windows fonts")]
 fn link_screen() {
     check("link", true);
+}
+
+#[test]
+#[cfg_attr(not(windows), ignore = "reference images are rendered on Windows fonts")]
+fn link_screen_light() {
+    check("link", false);
+}
+
+#[test]
+#[cfg_attr(not(windows), ignore = "reference images are rendered on Windows fonts")]
+fn link_expired() {
+    check("link-expired", true);
 }
 
 #[test]
@@ -59,6 +71,24 @@ fn conversation_light() {
 #[cfg_attr(not(windows), ignore = "reference images are rendered on Windows fonts")]
 fn group_with_image() {
     check("group", true);
+}
+
+#[test]
+#[cfg_attr(not(windows), ignore = "reference images are rendered on Windows fonts")]
+fn appearance_popover() {
+    check("settings", false);
+}
+
+#[test]
+fn picking_a_background_in_the_popover_switches_it() {
+    let _guard = render_lock();
+    let mut h = harness(demo_app("settings").unwrap(), false);
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.background, hush::ui::glass::Background::Mist);
+    h.get_by_label("Coast").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.background, hush::ui::glass::Background::Coast);
+    assert!(h.state().settings_open, "a pick keeps the popover open");
 }
 
 /// A detached-but-observable app: we keep the command receiver to see what the UI asks for.

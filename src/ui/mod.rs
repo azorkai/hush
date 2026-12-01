@@ -2,10 +2,14 @@
 //! same code runs in the native window and in offscreen snapshot rendering.
 
 mod chats;
+mod chrome;
 mod conversation;
+pub mod glass;
 mod link;
+pub mod prefs;
 pub mod theme;
 pub mod time;
+mod widgets;
 
 use std::collections::HashMap;
 
@@ -54,6 +58,17 @@ pub struct HushApp {
     focused: bool,
     /// Scroll the open conversation to the bottom on the next frame.
     scroll_to_bottom: bool,
+    /// The background photo and its blurred copy for glass.
+    pub(crate) backdrop: glass::Backdrop,
+    pub prefs: prefs::Prefs,
+    prefs_file: prefs::PrefsFile,
+    /// The saved theme was handed to egui.
+    theme_applied: bool,
+    /// hush draws its own title bar (the window has no system decorations).
+    pub custom_chrome: bool,
+    pub settings_open: bool,
+    settings_anchor: Option<egui::Rect>,
+    sidebar_width: f32,
 }
 
 impl HushApp {
@@ -77,11 +92,26 @@ impl HushApp {
             status_line: None,
             focused: true,
             scroll_to_bottom: false,
+            backdrop: glass::Backdrop::default(),
+            prefs: prefs::Prefs::default(),
+            prefs_file: prefs::PrefsFile(None),
+            theme_applied: false,
+            custom_chrome: true,
+            settings_open: false,
+            settings_anchor: None,
+            sidebar_width: 340.0,
         }
     }
 
     pub fn with_notifier(mut self, notifier: Box<dyn Notifier>) -> Self {
         self.notifier = notifier;
+        self
+    }
+
+    /// Loads appearance settings from `path` and saves changes back to it.
+    pub fn with_prefs_file(mut self, path: Option<std::path::PathBuf>) -> Self {
+        self.prefs_file = prefs::PrefsFile(path);
+        self.prefs = self.prefs_file.load();
         self
     }
 
@@ -336,31 +366,79 @@ impl HushApp {
     /// Draws the whole app.
     pub fn show(&mut self, ui: &mut egui::Ui) {
         self.drain_events();
-        self.focused = ui.ctx().input(|i| i.viewport().focused.unwrap_or(true));
+        let ctx = ui.ctx().clone();
+        self.focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+        if !self.theme_applied {
+            self.theme_applied = true;
+            if self.prefs.theme != prefs::ThemeChoice::System {
+                ctx.set_theme(self.prefs.theme.preference());
+            }
+        }
+
+        let pal = theme::palette(ui.visuals());
+        self.backdrop.prepare(&ctx, self.prefs.background, pal.dark);
+        let screen = ui.max_rect();
+        self.backdrop.paint(ui.painter(), screen, &pal);
+        chrome::title_bar(self, ui, screen, &pal);
+        let body = egui::Rect::from_min_max(
+            egui::pos2(screen.left() + theme::S4, screen.top() + theme::TITLE_BAR + theme::S2),
+            screen.max - egui::vec2(theme::S4, theme::S4),
+        );
 
         match &self.screen {
             Screen::Starting => {
-                egui::CentralPanel::default().show(ui, |ui| {
-                    ui.centered_and_justified(|ui| ui.spinner());
-                });
+                let card = egui::Rect::from_center_size(body.center(), egui::vec2(260.0, 120.0));
+                self.backdrop.glass(ui.painter(), screen, card, theme::R_CARD, &pal, pal.glass, pal.shadow);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(card).layout(egui::Layout::top_down(egui::Align::Center)));
+                child.add_space(34.0);
+                child.add(egui::Spinner::new().size(22.0).color(pal.muted));
+                child.add_space(theme::S2);
+                child.label(theme::text("Opening hush", 13.0, theme::MEDIUM).color(pal.muted));
             }
             Screen::Fatal(reason) => {
                 let reason = reason.clone();
-                egui::CentralPanel::default().show(ui, |ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.add_space(ui.available_height() * 0.3);
-                        ui.heading("hush cannot start");
-                        ui.add_space(8.0);
-                        ui.label(reason);
-                    });
-                });
+                let card = egui::Rect::from_center_size(body.center(), egui::vec2(520.0_f32.min(body.width()), 220.0));
+                self.backdrop.glass(ui.painter(), screen, card, theme::R_CARD, &pal, pal.glass, pal.shadow);
+                let mut child = ui.new_child(
+                    egui::UiBuilder::new().max_rect(card.shrink(36.0)).layout(egui::Layout::top_down(egui::Align::Min)),
+                );
+                child.label(theme::text("hush cannot start", 26.0, theme::LIGHT).color(pal.ink));
+                child.add_space(theme::S3);
+                child.label(theme::text(reason, 14.0, theme::REGULAR).color(pal.muted));
             }
-            Screen::Link(_) => link::show(self, ui),
+            Screen::Link(_) => link::show(self, ui, screen, body, &pal),
             Screen::Main => {
                 self.report_read();
-                chats::show(self, ui);
-                conversation::show(self, ui);
+                let gap = theme::S4;
+                let max_side = (body.width() * 0.5).min(480.0);
+                self.sidebar_width = self.sidebar_width.clamp(260.0_f32.min(max_side), max_side.max(260.0));
+                let left = egui::Rect::from_min_size(body.min, egui::vec2(self.sidebar_width, body.height()));
+                let right = egui::Rect::from_min_max(egui::pos2(left.right() + gap, body.top()), body.max);
+                self.splitter(ui, left, gap, &pal);
+                chats::show(self, ui, screen, left, &pal);
+                conversation::show(self, ui, screen, right, &pal);
             }
+        }
+
+        chrome::settings_popover(self, ui, screen, &pal);
+        chrome::resize_edges(self, ui, screen);
+    }
+
+    /// The gap between the two panes: drag it to resize the chat list.
+    fn splitter(&mut self, ui: &mut egui::Ui, left: egui::Rect, gap: f32, pal: &theme::Palette) {
+        let rect = egui::Rect::from_min_max(egui::pos2(left.right(), left.top() + 40.0), egui::pos2(left.right() + gap, left.bottom() - 40.0));
+        let resp = ui.interact(rect, egui::Id::unique("sidebar-splitter"), egui::Sense::drag());
+        if resp.dragged() {
+            self.sidebar_width += resp.drag_delta().x;
+        }
+        let active = resp.hovered() || resp.dragged();
+        if active {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        let t = ui.ctx().animate_bool_with_time(resp.id, active, 0.15);
+        if t > 0.0 {
+            let grip = egui::Rect::from_center_size(rect.center(), egui::vec2(3.0, 44.0));
+            ui.painter().rect_filled(grip, egui::CornerRadius::same(2), pal.glass_dense.gamma_multiply(t));
         }
     }
 

@@ -16,9 +16,12 @@ USAGE:
     hush                     start the app
     hush --demo              start with made-up conversations, no account, no network
     hush --reset             delete the local database and its key (then unlink on the phone)
-    hush --snapshot OUT.png [--scene NAME] [--live] [--light]
+    hush --system-titlebar   use the operating system's title bar instead of hush's own
+    hush --snapshot OUT.png [--scene NAME] [--background NAME] [--live] [--light]
                              render a screen offscreen to a PNG, without a window.
-                             scenes: link, chats, conversation, group (demo data).
+                             scenes: link, link-expired, chats, conversation, group,
+                             settings (demo data). backgrounds: mist, coast, lake,
+                             gradient, plain.
                              --live with --scene link asks Signal for one real
                              linking code and draws it; it never completes a link.
     hush --version
@@ -47,34 +50,42 @@ fn main() {
     init_logging(data_dir.as_ref(), has("--snapshot"));
 
     if let Some(out) = value("--snapshot") {
-        std::process::exit(snapshot(&PathBuf::from(out), value("--scene"), has("--live"), has("--light")));
+        std::process::exit(snapshot(&PathBuf::from(out), value("--scene"), value("--background"), has("--live"), has("--light")));
     }
 
     if has("--reset") {
         std::process::exit(reset(data_dir));
     }
 
+    let prefs_path = data_dir.as_ref().map(|d| d.join("appearance.txt"));
     let backend = if has("--demo") {
         backend::demo::spawn(!has("--demo-unlinked"))
     } else {
         real_backend(data_dir)
     };
 
+    let custom_chrome = !has("--system-titlebar");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("hush")
             .with_app_id("hush")
             .with_inner_size([1100.0, 720.0])
-            .with_min_inner_size([720.0, 480.0]),
+            .with_min_inner_size([760.0, 520.0])
+            .with_decorations(!custom_chrome),
         ..Default::default()
     };
     let result = eframe::run_native(
         "hush",
         options,
         Box::new(move |cc| {
+            hush::ui::theme::install(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
             backend.set_waker(std::sync::Arc::new(move || ctx.request_repaint()));
-            Ok(Box::new(HushApp::new(backend).with_notifier(Box::new(platform::Desktop))))
+            let mut app = HushApp::new(backend)
+                .with_notifier(Box::new(platform::Desktop))
+                .with_prefs_file(prefs_path);
+            app.custom_chrome = custom_chrome;
+            Ok(Box::new(app))
         }),
     );
     if let Err(e) = result {
@@ -125,7 +136,7 @@ fn reset(data_dir: Option<PathBuf>) -> i32 {
 }
 
 #[cfg(feature = "snapshot")]
-fn snapshot(out: &std::path::Path, scene: Option<String>, live: bool, light: bool) -> i32 {
+fn snapshot(out: &std::path::Path, scene: Option<String>, background: Option<String>, live: bool, light: bool) -> i32 {
     let scene = scene.unwrap_or_else(|| "chats".into());
     let result = if live {
         if scene != "link" {
@@ -135,7 +146,18 @@ fn snapshot(out: &std::path::Path, scene: Option<String>, live: bool, light: boo
         hush::snapshot::render_live_link(out, std::time::Duration::from_secs(45))
     } else {
         match hush::snapshot::demo_app(&scene) {
-            Some(app) => hush::snapshot::render(app, !light, out),
+            Some(mut app) => {
+                if let Some(b) = background.as_deref() {
+                    match hush::ui::glass::Background::from_key(b) {
+                        Some(b) => app.prefs.background = b,
+                        None => {
+                            eprintln!("unknown background {b:?}; try mist, coast, lake, gradient or plain");
+                            return 2;
+                        }
+                    }
+                }
+                hush::snapshot::render(app, !light, out)
+            }
             None => Err(format!("unknown scene {scene:?}; try one of {:?}", hush::snapshot::SCENES)),
         }
     };
@@ -152,7 +174,7 @@ fn snapshot(out: &std::path::Path, scene: Option<String>, live: bool, light: boo
 }
 
 #[cfg(not(feature = "snapshot"))]
-fn snapshot(_: &std::path::Path, _: Option<String>, _: bool, _: bool) -> i32 {
+fn snapshot(_: &std::path::Path, _: Option<String>, _: Option<String>, _: bool, _: bool) -> i32 {
     eprintln!("this build has no snapshot support (feature \"snapshot\")");
     2
 }

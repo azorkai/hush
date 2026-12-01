@@ -13,20 +13,21 @@ use crate::ui::{time::Clock, HushApp, LinkState, Screen};
 pub const SIZE: egui::Vec2 = egui::Vec2::new(1100.0, 700.0);
 
 /// Scenes built from the demo data.
-pub const SCENES: &[&str] = &["link", "chats", "conversation", "group"];
+pub const SCENES: &[&str] = &["link", "link-expired", "chats", "conversation", "group", "settings"];
 
 pub fn demo_app(scene: &str) -> Option<HushApp> {
     let mut app = HushApp::new(backend::detached()).with_clock(Clock::fixed(demo::BASE + 6 * 3_600_000));
     app.device_name = "hush on my-laptop".into();
     match scene {
         "link" => app.screen = Screen::Link(LinkState::showing(demo::DEMO_LINK_URL.into())),
-        "chats" | "conversation" | "group" => {
+        "link-expired" => app.screen = Screen::Link(LinkState::Failed("The phone did not scan the code in time.".into())),
+        "chats" | "conversation" | "group" | "settings" => {
             app.apply(Event::Ready { own_name: Some("You".into()) });
             app.apply(Event::Connection(crate::model::Connection::Online));
             app.apply(Event::Chats(demo::chats()));
             let chat = match scene {
                 "conversation" => Some(demo::ada()),
-                "group" => Some(demo::climbing()),
+                "group" | "settings" => Some(demo::climbing()),
                 _ => None,
             };
             if let Some(chat) = chat {
@@ -37,6 +38,7 @@ pub fn demo_app(scene: &str) -> Option<HushApp> {
                     app.draft_mut(&demo::ada()).push_str("Bringing croissants too");
                 }
             }
+            app.settings_open = scene == "settings";
         }
         _ => return None,
     }
@@ -59,7 +61,11 @@ pub fn harness(app: HushApp, dark: bool) -> Harness<'static, HushApp> {
         // come from the operating system's fonts.
         .with_context_setup(|ctx| ctx.add_font_provider(system_fonts()))
         .wgpu()
-        .build_ui_state(|ui, app: &mut HushApp| app.show(ui), app)
+        // Through `eframe::App`, like the native window: the app gets the whole surface.
+        .build_eframe(move |cc| {
+            crate::ui::theme::install(&cc.egui_ctx);
+            app
+        })
 }
 
 pub fn render(app: HushApp, dark: bool, out: &Path) -> Result<(), String> {

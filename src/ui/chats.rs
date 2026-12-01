@@ -1,177 +1,169 @@
-//! The left column: search and the list of conversations.
+//! The left glass pane: search and the list of conversations.
 
-use egui::{Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, Vec2};
+use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 
-use super::{theme, HushApp};
+use super::theme::{self, Palette};
+use super::widgets::{self, Icon};
+use super::HushApp;
 use crate::model::ChatId;
 
-const ROW_HEIGHT: f32 = 64.0;
+const ROW_HEIGHT: f32 = 68.0;
+const PAD: f32 = theme::S3;
 
-pub fn show(app: &mut HushApp, ui: &mut egui::Ui) {
-    let pal = theme::palette(ui.visuals());
+pub fn show(app: &mut HushApp, ui: &mut Ui, screen: Rect, rect: Rect, pal: &Palette) {
+    app.backdrop.glass(ui.painter(), screen, rect, theme::R_PANEL, pal, pal.glass, pal.shadow);
     let mut clicked: Option<ChatId> = None;
 
-    egui::Panel::left("chats")
-        .resizable(true)
-        .default_size(320.0)
-        .size_range(240.0..=480.0)
-        .frame(egui::Frame::new().fill(pal.sidebar).stroke(Stroke::new(1.0, pal.divider)))
-        .show(ui, |ui| {
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.add_space(16.0);
-                ui.label(RichText::new("Chats").size(20.0).strong());
-                if let Some(label) = app.connection_label() {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_space(16.0);
-                        ui.label(RichText::new(label).size(12.0).color(pal.muted));
-                    });
-                }
-            });
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                ui.add_space(12.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.search)
-                        .hint_text("Search")
-                        .desired_width(ui.available_width() - 12.0)
-                        .margin(Vec2::new(10.0, 7.0)),
-                );
-            });
-            ui.add_space(8.0);
+    let inner = rect.shrink(PAD);
+    let mut ui = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("chats")
+            .max_rect(inner)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    let ui = &mut ui;
+    ui.set_clip_rect(rect.shrink(1.0));
 
-            let query = app.search.trim().to_lowercase();
-            let visible: Vec<usize> = app
-                .chats
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| {
-                    if query.is_empty() {
-                        c.last_activity > 0 || c.id.is_group()
-                    } else {
-                        c.title.to_lowercase().contains(&query)
-                    }
-                })
-                .map(|(i, _)| i)
-                .collect();
+    // Header.
+    ui.add_space(theme::S2);
+    ui.horizontal(|ui| {
+        ui.add_space(theme::S2);
+        ui.label(theme::text("Chats", 24.0, theme::SEMIBOLD).color(pal.ink));
+        let unread: u32 = app.chats.iter().map(|c| c.unread).sum();
+        if unread > 0 {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(theme::S2);
+                widgets::pill(ui, pal, None, &format!("{unread} unread"), pal.control);
+            });
+        }
+    });
+    ui.add_space(theme::S3);
 
-            if visible.is_empty() {
-                ui.add_space(24.0);
-                ui.vertical_centered(|ui| {
-                    let text = if query.is_empty() { "No conversations yet" } else { "No matches" };
-                    ui.label(RichText::new(text).color(pal.muted));
-                });
-                return;
+    // Search.
+    let search_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(ui.available_width(), 40.0));
+    let has_focus = ui.memory(|m| m.has_focus(egui::Id::unique("chat-search")));
+    let focus_t = ui.ctx().animate_bool_with_time(egui::Id::unique("chat-search-focus"), has_focus, 0.15);
+    let p = ui.painter().clone();
+    p.rect_filled(search_rect, CornerRadius::same(theme::R_CONTROL), pal.control.lerp_to_gamma(pal.surface, focus_t));
+    p.rect_stroke(
+        search_rect,
+        CornerRadius::same(theme::R_CONTROL),
+        Stroke::new(1.0, pal.control_edge.lerp_to_gamma(theme::ACCENT.gamma_multiply(0.6), focus_t)),
+        egui::StrokeKind::Inside,
+    );
+    widgets::paint_icon(&p, Icon::Search, Pos2::new(search_rect.left() + 20.0, search_rect.center().y), 14.0, pal.muted);
+    let edit_rect = Rect::from_min_max(
+        Pos2::new(search_rect.left() + 36.0, search_rect.top()),
+        Pos2::new(search_rect.right() - 10.0, search_rect.bottom()),
+    );
+    ui.put(
+        edit_rect,
+        egui::TextEdit::singleline(&mut app.search)
+            .id(egui::Id::unique("chat-search"))
+            .frame(egui::Frame::NONE)
+            .hint_text(theme::text("Search", 14.0, theme::REGULAR).color(pal.muted))
+            .font(egui::FontId::proportional(14.0))
+            .text_color(pal.ink)
+            .align(egui::Align2::LEFT_CENTER)
+            .desired_width(edit_rect.width()),
+    );
+    ui.add_space(theme::S3);
+
+    let query = app.search.trim().to_lowercase();
+    let visible: Vec<usize> = app
+        .chats
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| {
+            if query.is_empty() {
+                c.last_activity > 0 || c.id.is_group()
+            } else {
+                c.title.to_lowercase().contains(&query)
             }
+        })
+        .map(|(i, _)| i)
+        .collect();
 
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(
-                ui,
-                ROW_HEIGHT,
-                visible.len(),
-                |ui, range| {
-                    for &i in &visible[range] {
-                        let chat = &app.chats[i];
-                        let selected = app.selected.as_ref() == Some(&chat.id);
-                        let (rect, response) =
-                            ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
-                        response.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::Role::Button, true, selected, &chat.title)
-                        });
-                        let painter = ui.painter_at(rect);
-                        let bg = if selected {
-                            pal.selected
-                        } else if response.hovered() {
-                            pal.hover
-                        } else {
-                            Color32::TRANSPARENT
-                        };
-                        painter.rect_filled(rect.shrink2(Vec2::new(8.0, 2.0)), CornerRadius::same(10), bg);
+    if visible.is_empty() {
+        ui.add_space(theme::S6);
+        ui.vertical_centered(|ui| {
+            let text = if query.is_empty() { "No conversations yet" } else { "No matches" };
+            ui.label(theme::text(text, 14.0, theme::REGULAR).color(pal.muted));
+        });
+        return;
+    }
 
-                        let avatar_c = rect.left_center() + Vec2::new(40.0, 0.0);
-                        painter.circle_filled(avatar_c, 22.0, theme::avatar_color(chat.id.ui_key()));
-                        painter.text(
-                            avatar_c,
-                            Align2::CENTER_CENTER,
-                            chat.initials(),
-                            FontId::proportional(15.0),
-                            Color32::WHITE,
-                        );
-
-                        let text_left = rect.left() + 74.0;
-                        let right = rect.right() - 20.0;
-                        let time = app.clock.short(chat.last_activity);
-                        let time_galley = painter.layout_no_wrap(time, FontId::proportional(11.5), pal.muted);
-                        let title_width = (right - text_left - time_galley.size().x - 8.0).max(20.0);
-                        let strong = ui.visuals().strong_text_color();
-                        let title = painter.layout(
-                            chat.title.clone(),
-                            FontId::proportional(15.0),
-                            strong,
-                            title_width,
-                        );
-                        let title = elide(ui, title, &chat.title, FontId::proportional(15.0), strong, title_width);
-                        painter.galley(egui::pos2(text_left, rect.top() + 12.0), title, strong);
-                        painter.galley(
-                            egui::pos2(right - time_galley.size().x, rect.top() + 15.0),
-                            time_galley,
-                            pal.muted,
-                        );
-
-                        let mut preview_width = right - text_left;
-                        if chat.unread > 0 {
-                            let label = if chat.unread > 99 { "99+".to_string() } else { chat.unread.to_string() };
-                            let g = painter.layout_no_wrap(label, FontId::proportional(11.5), Color32::WHITE);
-                            let w = (g.size().x + 12.0).max(20.0);
-                            let badge = Rect::from_min_size(
-                                egui::pos2(right - w, rect.top() + 36.0),
-                                Vec2::new(w, 20.0),
-                            );
-                            painter.rect_filled(badge, CornerRadius::same(10), theme::ACCENT);
-                            painter.galley(badge.center() - g.size() / 2.0, g, Color32::WHITE);
-                            preview_width -= w + 8.0;
-                        }
-                        if let Some(preview) = &chat.preview {
-                            let color = if chat.unread > 0 { ui.visuals().text_color() } else { pal.muted };
-                            let g = elide(
-                                ui,
-                                painter.layout_no_wrap(preview.clone(), FontId::proportional(13.0), color),
-                                preview,
-                                FontId::proportional(13.0),
-                                color,
-                                preview_width,
-                            );
-                            painter.galley(egui::pos2(text_left, rect.top() + 37.0), g, color);
-                        }
-
-                        if response.clicked() {
-                            clicked = Some(chat.id.clone());
-                        }
+    let dark = pal.dark;
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show_rows(ui, ROW_HEIGHT, visible.len(), |ui, range| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for &i in &visible[range] {
+                let chat = &app.chats[i];
+                let selected = app.selected.as_ref() == Some(&chat.id);
+                let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, &chat.title));
+                let hover = ui.ctx().animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+                let sel = ui.ctx().animate_bool_with_time(response.id.with("sel"), selected, 0.18);
+                let painter = ui.painter_at(rect);
+                let row = rect.shrink2(Vec2::new(0.0, 2.0));
+                if hover > 0.0 && !selected {
+                    painter.rect_filled(row, CornerRadius::same(theme::R_TILE), pal.hover.gamma_multiply(hover));
+                }
+                if sel > 0.0 {
+                    if !dark {
+                        // On light glass the selection is a raised white tile with an accent tint.
+                        painter.rect_filled(row, CornerRadius::same(theme::R_TILE), pal.surface.gamma_multiply(sel));
                     }
-                },
-            );
+                    painter.rect_filled(row, CornerRadius::same(theme::R_TILE), pal.selected.gamma_multiply(sel));
+                }
+
+                let avatar_c = Pos2::new(rect.left() + 32.0, rect.center().y);
+                widgets::avatar(&painter, avatar_c, 23.0, chat.id.ui_key(), &chat.initials(), dark);
+
+                let text_left = rect.left() + 66.0;
+                let right = rect.right() - theme::S3;
+                let unread = chat.unread > 0;
+                let time = app.clock.short(chat.last_activity);
+                let time_color = if unread { theme::accent_text(pal) } else { pal.muted };
+                let time_rect = widgets::text_at(
+                    &painter,
+                    &time,
+                    Pos2::new(right, rect.top() + 23.0),
+                    Align2::RIGHT_CENTER,
+                    11.5,
+                    if unread { theme::SEMIBOLD } else { theme::MEDIUM },
+                    time_color,
+                );
+                let title_w = right - text_left - time_rect.width() - theme::S2;
+                let title_weight = if selected || unread { theme::SEMIBOLD } else { theme::MEDIUM };
+                let title = widgets::elided(ui, &chat.title, 15.0, title_weight, pal.ink, title_w);
+                painter.galley(Pos2::new(text_left, rect.top() + 23.0 - title.size().y / 2.0), title, pal.ink);
+
+                let mut preview_w = right - text_left;
+                if unread {
+                    let label = if chat.unread > 99 { "99+".to_string() } else { chat.unread.to_string() };
+                    let g = painter.layout_job(theme::job(label, 11.5, theme::SEMIBOLD, theme::ON_ACCENT));
+                    let w = (g.size().x + 12.0).max(20.0);
+                    let badge = Rect::from_min_size(Pos2::new(right - w, rect.top() + 36.0), Vec2::new(w, 20.0));
+                    painter.rect_filled(badge, CornerRadius::same(theme::R_PILL), theme::ACCENT);
+                    painter.galley(badge.center() - g.size() / 2.0, g, theme::ON_ACCENT);
+                    preview_w -= w + theme::S2;
+                }
+                if let Some(preview) = &chat.preview {
+                    let color = if unread { pal.ink } else { pal.muted };
+                    let g = widgets::elided(ui, preview, 13.0, theme::REGULAR, color, preview_w);
+                    painter.galley(Pos2::new(text_left, rect.top() + 46.0 - g.size().y / 2.0), g, color);
+                }
+
+                if response.clicked() {
+                    clicked = Some(chat.id.clone());
+                }
+                response.on_hover_cursor(egui::CursorIcon::PointingHand);
+            }
         });
 
     if let Some(chat) = clicked {
         app.open_chat(chat);
     }
-}
-
-/// Lays `text` out on one line, cut with an ellipsis to fit `width`.
-fn elide(
-    ui: &egui::Ui,
-    galley: std::sync::Arc<egui::Galley>,
-    text: &str,
-    font: FontId,
-    color: Color32,
-    width: f32,
-) -> std::sync::Arc<egui::Galley> {
-    if galley.size().x <= width && galley.rows.len() <= 1 {
-        return galley;
-    }
-    let mut job = egui::text::LayoutJob::single_section(
-        text.replace('\n', " "),
-        egui::TextFormat::simple(font, color),
-    );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
-    ui.fonts_mut(|f| f.layout_job(job))
 }

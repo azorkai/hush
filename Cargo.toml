@@ -25,7 +25,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 eframe = "0.38"
 egui = "0.38"
-egui_kittest = { version = "0.38", features = ["wgpu"], optional = true }
+egui_kittest = { version = "0.38", features = ["wgpu", "eframe"], optional = true }
 egui_system_font_provider = { version = "0.38", optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 qrcode = { version = "0.15", default-features = false }
@@ -43,7 +43,7 @@ default = ["snapshot"]
 snapshot = ["dep:egui_kittest", "dep:egui_system_font_provider"]
 
 [dev-dependencies]
-egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot", "eframe"] }
 rqrr = { version = "0.11", default-features = false }
 
 [patch.crates-io]
@@ -57,3 +57,11 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# Decoding and blurring the background photo once at start-up should not take a
+# noticeable moment in debug builds and tests either.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
