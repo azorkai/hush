@@ -1,0 +1,6 @@
+[env]
+# The whisperfish libsqlite3-sys fork panics on Windows when no OpenSSL location is set,
+# even though `bundled-sqlcipher-custom-crypto` (pure-Rust crypto provider) never reads it.
+# These placeholders get past that check; no OpenSSL is linked. Real values win if set.
+OPENSSL_LIB_DIR = { value = "unused-see-cargo-config", force = false }
+OPENSSL_INCLUDE_DIR = { value = "unused-see-cargo-config", force = false }
