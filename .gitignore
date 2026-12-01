@@ -1,4 +1,22 @@
 /target
 /.tools
-*.png.new
+
+# Local data: never commit databases, logs, keys or linking material.
+*.db
+*.db-wal
+*.db-shm
+*.db3
+*.sqlite
+*.sqlite3
+hush.log
+*.log
+*.key
+*.pem
+.env
+.env.*
+provisioning*.txt
+
+# egui_kittest snapshot artefacts (only the reference *.png is kept)
+*.new.png
 *.diff.png
+*.old.png
