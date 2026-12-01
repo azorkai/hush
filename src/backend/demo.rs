@@ -97,24 +97,10 @@ pub fn history(chat: &ChatId) -> Vec<ChatMessage> {
     }
 }
 
-/// A small generated picture standing in for a downloaded attachment.
+/// Stands in for a downloaded attachment: one of the bundled CC0 background photos.
 pub fn photo() -> DecodedImage {
-    let (w, h) = (480usize, 300usize);
-    let mut rgba = Vec::with_capacity(w * h * 4);
-    for y in 0..h {
-        for x in 0..w {
-            let sky = y < h * 3 / 5;
-            let ridge = (h as f32 * 0.45) + ((x as f32 / 37.0).sin() * 28.0) + ((x as f32 / 11.0).sin() * 9.0);
-            let (r, g, b) = if sky && (y as f32) < ridge {
-                (120 + (y * 60 / h) as u8, 160 + (y * 50 / h) as u8, 215)
-            } else {
-                let shade = ((x * 7 + y * 3) % 23) as u8;
-                (88 + shade, 84 + shade, 80 + shade)
-            };
-            rgba.extend_from_slice(&[r, g, b, 255]);
-        }
-    }
-    DecodedImage { width: w, height: h, rgba: std::sync::Arc::new(rgba) }
+    crate::media::decode(include_bytes!("../../assets/backgrounds/lake.jpg"))
+        .expect("bundled demo photo decodes")
 }
 
 pub const DEMO_LINK_URL: &str =
