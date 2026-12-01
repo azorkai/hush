@@ -5,6 +5,10 @@ edition = "2021"
 license = "AGPL-3.0-only"
 description = "A small, native Signal-compatible desktop client (linked device) written in Rust"
 publish = false
+repository = "https://github.com/azorkai/hush"
+homepage = "https://github.com/azorkai/hush"
+keywords = ["signal", "messenger", "egui", "desktop", "privacy"]
+categories = ["gui", "network-programming"]
 
 [dependencies]
 presage = { git = "https://github.com/whisperfish/presage", rev = "529da9b18d96e3b7880bf66db45fa460d546dde3" }

@@ -1,10 +1,12 @@
-# hush
+# hush: a lightweight, native Signal desktop client in Rust
 
-A small, fast, native desktop client for the Signal network, written in Rust.
-No Electron, no WebView, no bundled browser: one native binary drawing its own UI
-with [egui](https://github.com/emilk/egui), for Windows, macOS and Linux.
+**hush is an unofficial, open-source desktop client for the Signal messenger, written in
+Rust.** It is a lightweight alternative to the Electron-based Signal Desktop: no Electron,
+no WebView, no bundled browser, just one native binary that draws its own UI with
+[egui](https://github.com/emilk/egui), for Windows, macOS and Linux.
 
-hush runs as a **linked device** next to your phone, the same way Signal Desktop does.
+hush runs as a **linked device** next to your phone, the same way Signal Desktop does,
+and all of the encryption comes from Signal's own [libsignal](https://github.com/signalapp/libsignal).
 
 > **Status: early MVP.** Linking, the chat list, history, text messages, read receipts
 > and incoming images are implemented. It has not yet been tested end to end against
@@ -170,10 +172,33 @@ and the demo backend (`src/backend/demo.rs`) both speak that protocol, which is 
 screenshots and tests run without an account. presage's futures are not `Send`, so the
 whole Signal side lives on one thread.
 
-## Name
+## FAQ
 
-"hush" is a working name. Alternatives that avoid the Signal trademark and the many other
-"hush" projects: **Morse**, **Semaphore**, **Quietline**.
+**Is hush a Signal Desktop alternative?**
+Yes. hush is an unofficial native desktop client for Signal. It links to your existing
+Signal account as a secondary device, like Signal Desktop, but it is a single native Rust
+binary instead of an Electron app.
+
+**Is it safe? Does hush implement its own encryption?**
+No custom cryptography. All Signal Protocol work is done by Signal's libsignal through
+presage and libsignal-service-rs. The local database is encrypted with SQLCipher and its
+key is kept in the OS credential store. hush is new and has not been audited; see
+[Security](#security).
+
+**Does it need a phone?**
+Yes. hush cannot register a phone number. You link it from the Signal app on your phone
+(Settings, Linked devices).
+
+**Which platforms does it run on?**
+Windows, macOS and Linux. Windows is the platform tested so far.
+
+**Does it support voice and video calls?**
+Not yet. Text messages, groups, read receipts and incoming images work; calls are out of
+scope for now.
+
+**Why Rust and egui instead of Electron?**
+A native app starts faster, uses less memory and ships as one file. hush's Windows build
+is a 37.6 MiB single executable; the official installer is 137 MiB.
 
 ## License and legal
 
