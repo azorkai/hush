@@ -1,4 +1,17 @@
-# hush: a lightweight, native Signal desktop client in Rust
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/art/banner-dark.png">
+    <img src="docs/art/banner-light.png" width="800" alt="hush, a native Signal client for the desktop: the conversation view with frosted glass panes over a real nature photo">
+  </picture>
+</p>
+
+<h1 align="center">hush: a lightweight, native Signal desktop client in Rust</h1>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-2E6F5E" alt="License: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-2E6F5E" alt="Platforms: Windows, macOS, Linux">
+  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/built%20with-Rust-2E6F5E?logo=rust&amp;logoColor=white" alt="Built with Rust"></a>
+</p>
 
 **hush is an unofficial, open-source desktop client for the Signal messenger, written in
 Rust.** It is a lightweight alternative to the Electron-based Signal Desktop: no Electron,
@@ -11,8 +24,6 @@ and all of the encryption comes from Signal's own [libsignal](https://github.com
 > **Status: early MVP.** Linking, the chat list, history, text messages, read receipts
 > and incoming images are implemented. It has not yet been tested end to end against
 > a real phone. Do not rely on it for anything important yet.
-
-![Conversation](docs/screens/conversation-light.png)
 
 ## Why
 
@@ -52,13 +63,20 @@ Implemented; only linking up to the QR code has been exercised against the real 
 
 ## Screens
 
-| Link a device (real code) | Chats |
-|---|---|
-| ![Link](docs/screens/link-live.png) | ![Chats](docs/screens/chats-light.png) |
-| **Conversation, dark** | **Group with a photo** |
-| ![Conversation, dark](docs/screens/conversation-dark.png) | ![Group](docs/screens/group-dark.png) |
-| **Appearance: theme and background** | **Soft gradient background** |
-| ![Appearance](docs/screens/settings-light.png) | ![Gradient](docs/screens/gradient-light.png) |
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screens/link-live.png" alt="hush link screen showing a real Signal linking QR code on a frosted glass card"><br><sub>Link a device (real code)</sub></td>
+    <td align="center" width="50%"><img src="docs/screens/chats-light.png" alt="hush chat list in the light theme with previews, unread badges and search"><br><sub>Chats</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screens/conversation-dark.png" alt="hush conversation in the dark theme with sent bubbles in pine green and read receipts"><br><sub>Conversation, dark</sub></td>
+    <td align="center" width="50%"><img src="docs/screens/group-dark.png" alt="hush group chat in the dark theme with sender names and a received photo"><br><sub>Group with a photo</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screens/settings-light.png" alt="hush appearance popover with the theme switch and background photo thumbnails"><br><sub>Appearance: theme and background</sub></td>
+    <td align="center" width="50%"><img src="docs/screens/gradient-light.png" alt="hush chat window over the soft gradient background in the light theme"><br><sub>Soft gradient background</sub></td>
+  </tr>
+</table>
 
 More in [docs/screens](docs/screens): every scene in light and dark, and the expired-code
 state with its "new code" button.

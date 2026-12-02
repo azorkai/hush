@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- README banner, 800x400 drawn at 2x. Regenerate: node docs/art/render.mjs -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Inter"; src: url("../../assets/fonts/Inter.ttf"); font-weight: 300 700; }
+  :root {
+    --ink: #151D1A; --muted: #404A46; --faint: #5F6A66; --accent: #2E6F5E;
+    --scrim: linear-gradient(90deg, rgba(247,249,248,.80) 0%, rgba(247,249,248,.55) 34%, rgba(247,249,248,0) 62%);
+    --veil: rgba(0,0,0,0);
+    --edge: rgba(21,29,26,.10);
+    --shadow: 0 30px 70px rgba(28,40,36,.30), 0 6px 18px rgba(28,40,36,.14);
+    --pos: 50% 100%;
+  }
+  .dark {
+    --ink: #EEF2F0; --muted: #B4BEB9; --faint: #8E9994; --accent: #2E6F5E;
+    --scrim: linear-gradient(90deg, rgba(6,10,9,.55) 0%, rgba(6,10,9,.30) 40%, rgba(6,10,9,0) 65%);
+    --veil: rgba(6,10,9,.50);
+    --edge: rgba(255,255,255,.12);
+    --shadow: 0 30px 70px rgba(0,0,0,.55), 0 6px 18px rgba(0,0,0,.35);
+    --pos: 0% 70%;
+  }
+  html { background: none; }
+  html, body { margin: 0; width: 800px; height: 400px; overflow: hidden; }
+  body { position: relative; font-family: "Inter", sans-serif; color: var(--ink); clip-path: inset(0 round 14px); }
+  .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos); }
+  .veil { position: absolute; inset: 0; background: var(--veil); }
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  .copy { position: absolute; left: 52px; top: 0; bottom: 0; width: 250px;
+          display: flex; flex-direction: column; justify-content: center; }
+  h1 { margin: 0; font-size: 92px; line-height: .9; font-weight: 600; letter-spacing: -.045em; }
+  .tag { margin: 18px 0 0; font-size: 18px; line-height: 1.35; font-weight: 400; color: var(--muted); letter-spacing: -.01em; }
+  .meta { margin: 22px 0 0; display: flex; align-items: center; gap: 8px;
+          font-size: 11.5px; font-weight: 500; color: var(--faint); letter-spacing: .01em; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .window { position: absolute; left: 300px; top: 52px; width: 466px; border-radius: 12px; overflow: hidden;
+            box-shadow: var(--shadow); }
+  .window img { display: block; width: 100%; }
+  .window::after { content: ""; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--edge); }
+</style>
+</head>
+<body>
+  <img class="photo" src="../../assets/backgrounds/coast.jpg" alt="">
+  <div class="veil"></div>
+  <div class="scrim"></div>
+  <div class="copy">
+    <h1>hush</h1>
+    <p class="tag">A native Signal client<br>for the desktop.</p>
+    <p class="meta"><span class="dot"></span>Rust &middot; one binary &middot; no Electron</p>
+  </div>
+  <div class="window"><img id="shot" src="../screens/conversation-light.png" alt=""></div>
+  <script>
+    if (new URLSearchParams(location.search).get("theme") === "dark") {
+      document.documentElement.classList.add("dark");
+      document.getElementById("shot").src = "../screens/conversation-dark.png";
+      document.querySelector(".photo").src = "../../assets/backgrounds/mist.jpg";
+    }
+  </script>
+</body>
+</html>
